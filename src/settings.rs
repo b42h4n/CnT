@@ -5,9 +5,18 @@ pub const RESOLUTIONS: [(u32, u32); 4] = [(1024, 576), (1280, 720), (1600, 900),
 /// 0 = без ограничения.
 pub const FPS_LIMITS: [u32; 7] = [30, 60, 120, 144, 240, 360, 0];
 
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum Language {
+    #[default]
+    En,
+    Ru,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(default)]
 pub struct Settings {
+    pub language: Language,
     pub volume: f32,
     pub fullscreen: bool,
     pub resolution: (u32, u32),
@@ -21,6 +30,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Settings {
+            language: Language::En,
             volume: 0.6,
             fullscreen: true,
             resolution: (1280, 720),

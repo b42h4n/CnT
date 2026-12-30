@@ -1,6 +1,6 @@
 use caramelt_n_taffy::ai::{Bot, Difficulty};
 use caramelt_n_taffy::game::{Phase, World, STEP};
-use caramelt_n_taffy::settings::Settings;
+use caramelt_n_taffy::settings::{Language, Settings};
 
 fn play(seats: &[usize], levels: &[Difficulty], seed: u64) -> (World, f32) {
     let mut w = World::new(seats, seed);
@@ -51,6 +51,7 @@ fn hard_beats_easy() {
 fn settings_survive_restart() {
     let p = std::env::temp_dir().join(format!("candy-{}/s.json", std::process::id()));
     let s = Settings {
+        language: Language::En,
         volume: 0.3,
         fps_limit: 144,
         action_key: "W".into(),

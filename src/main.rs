@@ -1,9 +1,11 @@
 #![forbid(unsafe_code)]
 mod audio;
+mod i18n;
 mod menu;
 mod render;
 mod session;
 mod ui;
+use i18n::{network_error, text, Text};
 
 use audio::Audio;
 use caramelt_n_taffy::ai::Difficulty;
@@ -133,7 +135,14 @@ impl App {
     }
     pub fn save(&mut self) {
         if let Err(e) = self.settings.save(&default_path()) {
-            self.notice = format!("Настройки не сохранены: {e}");
+            self.notice = if matches!(
+                self.settings.language,
+                caramelt_n_taffy::settings::Language::En
+            ) {
+                format!("Settings not saved: {e}")
+            } else {
+                format!("Настройки не сохранены: {e}")
+            };
         }
     }
     pub fn apply_settings(&mut self, old: &Settings) {
@@ -182,12 +191,13 @@ impl App {
                 self.tab = Tab::P2p;
                 // Ошибка входа: остаёмся на экране подключения. Потеря комнаты: меню P2P.
                 self.go(if in_room { Screen::Play } else { Screen::Join });
-                self.notice = reason;
+                self.notice = network_error(self.settings.language, &reason);
             }
         }
     }
 
     fn draw_match(&mut self) {
+        let lang = self.settings.language;
         let Some(s) = self.session.as_ref() else {
             return self.go(Screen::Main);
         };
@@ -214,7 +224,11 @@ impl App {
             self.ui
                 .text(&s.world.lives[i].to_string(), x, y, 34.0, WHITE);
             let label = if i == s.me {
-                format!("{name} (вы)")
+                if matches!(lang, caramelt_n_taffy::settings::Language::En) {
+                    format!("{name} (you)")
+                } else {
+                    format!("{name} (вы)")
+                }
             } else {
                 name.clone()
             };
@@ -227,12 +241,17 @@ impl App {
             );
         }
         let status = match s.world.phase {
-            Phase::Serve { .. } => "Подача",
-            Phase::Play => "Идёт матч",
-            Phase::Over { .. } => "Матч окончен",
+            Phase::Serve { .. } => text(lang, Text::Serve),
+            Phase::Play => text(lang, Text::Match),
+            Phase::Over { .. } => text(lang, Text::MatchOver),
+        };
+        let players_label = if matches!(lang, caramelt_n_taffy::settings::Language::En) {
+            "players"
+        } else {
+            "игроков"
         };
         self.ui.text(
-            &format!("{status} • игроков: {}", s.count()),
+            &format!("{status} • {players_label}: {}", s.count()),
             640.0,
             24.0,
             22.0,
@@ -254,9 +273,13 @@ impl App {
         if winner.is_none() && !self.paused {
             if me_out {
                 self.ui
-                    .text("Вы выбыли — наблюдаете за матчем", 640.0, 690.0, 26.0, INK);
+                    .text(text(lang, Text::Eliminated), 640.0, 690.0, 26.0, INK);
             } else {
-                let hint = format!("Держите {} или кнопку мыши", self.settings.action_key);
+                let hint = if matches!(lang, caramelt_n_taffy::settings::Language::En) {
+                    format!("Hold {} or the mouse button", self.settings.action_key)
+                } else {
+                    format!("Держите {} или кнопку мыши", self.settings.action_key)
+                };
                 self.ui.text(&hint, 640.0, 700.0, 20.0, INK);
             }
             return;
@@ -270,23 +293,18 @@ impl App {
             Color::new(1.0, 1.0, 1.0, 0.95),
         );
         let heading = match winner {
-            Some(_) if won => "Победа!",
-            Some(_) => "Поражение",
-            None => "Пауза",
+            Some(_) if won => text(lang, Text::Victory),
+            Some(_) => text(lang, Text::Defeat),
+            None => text(lang, Text::Pause),
         };
         self.ui.text(heading, 640.0, 230.0, 60.0, ui::PINK);
         if winner.is_none() && online {
-            self.ui.text(
-                "Матч у других игроков продолжается",
-                640.0,
-                282.0,
-                20.0,
-                INK,
-            );
+            self.ui
+                .text(text(lang, Text::MatchContinues), 640.0, 282.0, 20.0, INK);
         }
         if winner.is_none()
             && self.ui.button(
-                "Продолжить",
+                text(lang, Text::Resume),
                 Rect::new(460.0, 310.0, 360.0, 64.0),
                 true,
                 false,
@@ -297,10 +315,10 @@ impl App {
         if client {
             if winner.is_some() {
                 self.ui
-                    .text("Реванш запускает хост", 640.0, 420.0, 24.0, INK);
+                    .text(text(lang, Text::HostStartsRematch), 640.0, 420.0, 24.0, INK);
             }
         } else if self.ui.button(
-            "Начать заново",
+            text(lang, Text::Restart),
             Rect::new(460.0, 395.0, 360.0, 64.0),
             can_restart,
             false,
@@ -312,7 +330,7 @@ impl App {
             self.paused = false;
         }
         if self.ui.button(
-            "В главное меню",
+            text(lang, Text::MainMenu),
             Rect::new(460.0, 480.0, 360.0, 64.0),
             true,
             false,

@@ -5,6 +5,7 @@ use caramelt_n_taffy::network::client::{ClientEvent, ClientHandle};
 use caramelt_n_taffy::network::protocol::ServerMsg;
 use caramelt_n_taffy::network::server::{Command, HostEvent, ServerHandle};
 use caramelt_n_taffy::network::sync;
+use caramelt_n_taffy::settings::Language;
 
 pub enum Role {
     Offline {
@@ -64,8 +65,22 @@ impl Session {
     }
 
     pub fn offline(nick: &str, count: usize, level: Difficulty) -> Self {
+        Self::offline_with_language(nick, count, level, Language::Ru)
+    }
+
+    pub fn offline_with_language(
+        nick: &str,
+        count: usize,
+        level: Difficulty,
+        language: Language,
+    ) -> Self {
         let mut names = vec![Some(nick.to_string())];
-        names.extend((1..=count).map(|i| Some(format!("Бот {i}"))));
+        let bot_name = if matches!(language, Language::En) {
+            "Bot"
+        } else {
+            "Бот"
+        };
+        names.extend((1..=count).map(|i| Some(format!("{bot_name} {i}"))));
         let bots = (1..=count)
             .map(|i| Bot::new(i, level, seed() + i as u64 * 7919))
             .collect();
