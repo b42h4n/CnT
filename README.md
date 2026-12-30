@@ -3,7 +3,7 @@
 
 https://github.com/user-attachments/assets/1ef4b9d2-591c-4cab-ba29-f83e06989567
 
-An arcade game for 2–4 players: each has their own goal and a paddle on a rail. **Hold the button** and the paddle moves forward; release it and it returns. Miss the ball and you lose a life (3 in total). When a player is eliminated, their goal becomes a wall. The last one standing wins.
+[(Читать на русском)](README_RU.md) An arcade game for 2–4 players: each has their own goal and a paddle on a rail. **Hold the button** and the paddle moves forward; release it and it returns. Miss the ball and you lose a life (3 in total). When a player is eliminated, their goal becomes a wall. The last one standing wins.
 
 ## Running
 
