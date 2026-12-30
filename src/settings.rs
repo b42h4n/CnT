@@ -22,7 +22,7 @@ impl Default for Settings {
     fn default() -> Self {
         Settings {
             volume: 0.6,
-            fullscreen: false,
+            fullscreen: true,
             resolution: (1280, 720),
             fps_limit: 60,
             action_key: "Space".into(),
