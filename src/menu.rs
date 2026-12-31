@@ -717,7 +717,7 @@ fn settings_skins(app: &mut App) {
 
     if app.ui.button(
         text(lang, Text::Upload),
-        r(300.0, 620.0, 360.0, 58.0),
+        r(240.0, 620.0, 300.0, 58.0),
         true,
         false,
     ) {
@@ -742,13 +742,22 @@ fn settings_skins(app: &mut App) {
     }
     if app.ui.button(
         text(lang, Text::OpenSkinsFolder),
-        r(680.0, 620.0, 360.0, 58.0),
+        r(560.0, 620.0, 420.0, 58.0),
         true,
         false,
     ) {
         if let Err(error) = open_skins_dir() {
             app.notice = error;
         }
+    }
+    if app.ui.button(
+        text(lang, Text::RefreshSkins),
+        r(1000.0, 620.0, 240.0, 58.0),
+        true,
+        false,
+    ) {
+        app.refresh_skin_previews();
+        app.skins_scroll_target = 0.0;
     }
     app.apply_settings(&old);
 }
