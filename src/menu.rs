@@ -6,7 +6,7 @@ use crate::ui::{rounded, INK, PINK};
 use crate::{App, Screen, SettingsTab, Tab};
 use caramelt_n_taffy::ai::Difficulty;
 use caramelt_n_taffy::network::{client::ClientHandle, local_ip, server::ServerHandle};
-use caramelt_n_taffy::settings::{import_skin, FPS_LIMITS, RESOLUTIONS};
+use caramelt_n_taffy::settings::{import_skin, open_skins_dir, FPS_LIMITS, RESOLUTIONS};
 use macroquad::prelude::*;
 
 fn r(x: f32, y: f32, w: f32, h: f32) -> Rect {
@@ -672,7 +672,11 @@ fn settings_skins(app: &mut App) {
             None => app.settings.skin_path.is_empty(),
         };
         // Клик по обрезанной части карточки не считается.
-        if app.ui.button("", r(x, y, 280.0, CARD_HEIGHT), true, selected) && hovered {
+        if app
+            .ui
+            .button("", r(x, y, 280.0, CARD_HEIGHT), true, selected)
+            && hovered
+        {
             app.settings.skin_path = item.map(|(p, _)| p.clone()).unwrap_or_default();
             app.load_skin_texture();
         }
@@ -695,7 +699,10 @@ fn settings_skins(app: &mut App) {
             }
             None => {
                 draw_default_paddle_preview(
-                    vec2(offset.x + (x + 140.0) * scale, offset.y + (y + 90.0) * scale),
+                    vec2(
+                        offset.x + (x + 140.0) * scale,
+                        offset.y + (y + 90.0) * scale,
+                    ),
                     53.0 * scale,
                     COLORS[0].0,
                     COLORS[0].1,
@@ -710,12 +717,15 @@ fn settings_skins(app: &mut App) {
 
     if app.ui.button(
         text(lang, Text::Upload),
-        r(440.0, 620.0, 400.0, 58.0),
+        r(300.0, 620.0, 360.0, 58.0),
         true,
         false,
     ) {
         if let Some(source) = rfd::FileDialog::new()
-            .add_filter(text(lang, Text::ImageFilter), &["png", "jpg", "jpeg", "webp"])
+            .add_filter(
+                text(lang, Text::ImageFilter),
+                &["png", "jpg", "jpeg", "webp"],
+            )
             .set_title(text(lang, Text::ChooseSkin))
             .pick_file()
         {
@@ -728,6 +738,16 @@ fn settings_skins(app: &mut App) {
                 }
                 Err(error) => app.notice = error,
             }
+        }
+    }
+    if app.ui.button(
+        text(lang, Text::OpenSkinsFolder),
+        r(680.0, 620.0, 360.0, 58.0),
+        true,
+        false,
+    ) {
+        if let Err(error) = open_skins_dir() {
+            app.notice = error;
         }
     }
     app.apply_settings(&old);

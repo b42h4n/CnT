@@ -52,6 +52,7 @@ pub enum Text {
     DefaultSkin,
     CustomSkin,
     Upload,
+    OpenSkinsFolder,
     ImageFilter,
     ChooseSkin,
     SkinLoaded,
@@ -394,6 +395,13 @@ pub fn text(language: Language, key: Text) -> &'static str {
                 "Upload..."
             } else {
                 "Загрузить..."
+            }
+        }
+        Text::OpenSkinsFolder => {
+            if en {
+                "Skins folder..."
+            } else {
+                "Папка со скинами..."
             }
         }
         Text::ImageFilter => {

@@ -79,6 +79,31 @@ pub fn skins_dir() -> PathBuf {
         .join("skins")
 }
 
+pub fn open_skins_dir() -> Result<(), String> {
+    let dir = skins_dir();
+    std::fs::create_dir_all(&dir).map_err(|e| format!("Не удалось создать папку скинов: {e}"))?;
+
+    #[cfg(target_os = "windows")]
+    let mut command = {
+        let mut command = std::process::Command::new("explorer");
+        command.arg(&dir);
+        command
+    };
+    #[cfg(target_os = "macos")]
+    let mut command = std::process::Command::new("open");
+    #[cfg(target_os = "macos")]
+    command.arg(&dir);
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    let mut command = std::process::Command::new("xdg-open");
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    command.arg(&dir);
+
+    command
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("Не удалось открыть папку скинов: {e}"))
+}
+
 pub fn skin_files() -> Vec<PathBuf> {
     let Ok(entries) = std::fs::read_dir(skins_dir()) else {
         return Vec::new();
