@@ -3,15 +3,46 @@ use crate::i18n::{text, Text};
 use crate::render::COLORS;
 use crate::session::{Role, Session};
 use crate::ui::{rounded, INK, PINK};
-use crate::{App, Screen, Tab};
+use crate::{App, Screen, SettingsTab, Tab};
 use caramelt_n_taffy::ai::Difficulty;
 use caramelt_n_taffy::network::{client::ClientHandle, local_ip, server::ServerHandle};
-use caramelt_n_taffy::settings::{import_skin, skin_files, FPS_LIMITS, RESOLUTIONS};
+use caramelt_n_taffy::settings::{import_skin, FPS_LIMITS, RESOLUTIONS};
 use macroquad::prelude::*;
 
 fn r(x: f32, y: f32, w: f32, h: f32) -> Rect {
     Rect::new(x, y, w, h)
 }
+
+fn checkerboard(x: f32, y: f32, w: f32, h: f32) {
+    let (scale, offset) = crate::ui::view();
+    let light = Color::new(0.88, 0.88, 0.88, 1.0);
+    let dark = Color::new(0.72, 0.72, 0.72, 1.0);
+    let cell = 10.0 * scale;
+
+    let left = offset.x + x * scale;
+    let top = offset.y + y * scale;
+    let width = w * scale;
+    let height = h * scale;
+    let cols = (width / cell).ceil() as i32;
+    let rows = (height / cell).ceil() as i32;
+
+    for row in 0..rows {
+        for col in 0..cols {
+            let cx = left + col as f32 * cell;
+            let cy = top + row as f32 * cell;
+            let cw = cell.min(left + width - cx);
+            let ch = cell.min(top + height - cy);
+            draw_rectangle(
+                cx,
+                cy,
+                cw,
+                ch,
+                if (row + col) % 2 == 0 { light } else { dark },
+            );
+        }
+    }
+}
+
 fn title(app: &App, t: &str) {
     app.ui.text(t, 640.0, 76.0, 52.0, INK);
 }
@@ -404,9 +435,40 @@ fn join(app: &mut App) {
 fn settings(app: &mut App) {
     let lang = app.settings.language;
     title(app, text(lang, Text::Settings));
+
+    for (i, (name, tab)) in [
+        (text(lang, Text::Main), SettingsTab::Main),
+        (text(lang, Text::Skins), SettingsTab::Skins),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        if app.ui.button(
+            name,
+            r(390.0 + i as f32 * 250.0, 118.0, 230.0, 58.0),
+            true,
+            app.settings_tab == tab,
+        ) {
+            app.settings_tab = tab;
+            if tab == SettingsTab::Skins {
+                app.refresh_skin_previews();
+            }
+        }
+    }
+
+    match app.settings_tab {
+        SettingsTab::Main => settings_main(app),
+        SettingsTab::Skins => settings_skins(app),
+    }
+
+    back(app, Screen::Main);
+}
+
+fn settings_main(app: &mut App) {
+    let lang = app.settings.language;
     let old = app.settings.clone();
     let language_label = text(lang, Text::Language);
-    app.ui.text(language_label, 790.0, 58.0, 20.0, INK);
+    app.ui.text(language_label, 790.0, 75.0, 20.0, INK);
     let lang_label = text(
         lang,
         if matches!(lang, caramelt_n_taffy::settings::Language::Ru) {
@@ -417,7 +479,7 @@ fn settings(app: &mut App) {
     );
     if app
         .ui
-        .button(lang_label, r(870.0, 35.0, 200.0, 48.0), true, false)
+        .button(lang_label, r(870.0, 52.0, 200.0, 48.0), true, false)
     {
         app.settings.language = if matches!(lang, caramelt_n_taffy::settings::Language::Ru) {
             caramelt_n_taffy::settings::Language::En
@@ -427,13 +489,13 @@ fn settings(app: &mut App) {
     }
     let row = |app: &App, t: &str, y: f32| app.ui.text(t, 330.0, y + 27.0, 28.0, INK);
     let lang = app.settings.language;
-    row(app, text(lang, Text::Nickname), 130.0);
+    row(app, text(lang, Text::Nickname), 190.0);
     if app.rebinding {
         clear_input_queue();
     }
     let mut nick = std::mem::take(&mut app.settings.nickname);
     if !app.rebinding {
-        app.ui.field(&mut nick, r(540.0, 130.0, 440.0, 54.0), 16);
+        app.ui.field(&mut nick, r(540.0, 190.0, 440.0, 54.0), 16);
     }
     app.settings.nickname = nick;
     row(
@@ -443,41 +505,41 @@ fn settings(app: &mut App) {
             text(lang, Text::Volume),
             (app.settings.volume * 100.0).round()
         ),
-        205.0,
+        265.0,
     );
     if app
         .ui
-        .button("−", r(540.0, 205.0, 100.0, 54.0), true, false)
+        .button("−", r(540.0, 265.0, 100.0, 54.0), true, false)
     {
         app.settings.volume = (app.settings.volume - 0.1).max(0.0);
     }
     if app
         .ui
-        .button("+", r(660.0, 205.0, 100.0, 54.0), true, false)
+        .button("+", r(660.0, 265.0, 100.0, 54.0), true, false)
     {
         app.settings.volume = (app.settings.volume + 0.1).min(1.0);
     }
-    row(app, text(lang, Text::Fullscreen), 280.0);
+    row(app, text(lang, Text::Fullscreen), 340.0);
     let fs = if app.settings.fullscreen {
         text(lang, Text::Enabled)
     } else {
         text(lang, Text::Disabled)
     };
-    if app.ui.button(fs, r(540.0, 280.0, 440.0, 54.0), true, false) {
+    if app.ui.button(fs, r(540.0, 340.0, 440.0, 54.0), true, false) {
         app.settings.fullscreen = !app.settings.fullscreen;
     }
-    row(app, text(lang, Text::Resolution), 355.0);
+    row(app, text(lang, Text::Resolution), 415.0);
     let (w, h) = app.settings.resolution;
     if app.ui.button(
         &format!("{w} × {h}"),
-        r(540.0, 355.0, 440.0, 54.0),
+        r(540.0, 415.0, 440.0, 54.0),
         !app.settings.fullscreen,
         false,
     ) {
         let i = RESOLUTIONS.iter().position(|&x| x == (w, h)).unwrap_or(0);
         app.settings.resolution = RESOLUTIONS[(i + 1) % RESOLUTIONS.len()];
     }
-    row(app, text(lang, Text::FpsLimit), 430.0);
+    row(app, text(lang, Text::FpsLimit), 490.0);
     let fps = app.settings.fps_limit;
     let label = if fps == 0 {
         text(lang, Text::Unlimited).into()
@@ -486,12 +548,12 @@ fn settings(app: &mut App) {
     };
     if app
         .ui
-        .button(&label, r(540.0, 430.0, 440.0, 54.0), true, false)
+        .button(&label, r(540.0, 490.0, 440.0, 54.0), true, false)
     {
         let i = FPS_LIMITS.iter().position(|&x| x == fps).unwrap_or(0);
         app.settings.fps_limit = FPS_LIMITS[(i + 1) % FPS_LIMITS.len()];
     }
-    row(app, text(lang, Text::ControlKey), 505.0);
+    row(app, text(lang, Text::ControlKey), 565.0);
     let key = if app.rebinding {
         text(lang, Text::PressKey).to_string()
     } else {
@@ -508,47 +570,98 @@ fn settings(app: &mut App) {
             }
             app.rebinding = false;
             app.ui
-                .button(&key, r(540.0, 505.0, 440.0, 54.0), true, true);
+                .button(&key, r(540.0, 565.0, 440.0, 54.0), true, true);
             app.apply_settings(&old);
             return;
         }
     }
     if app
         .ui
-        .button(&key, r(540.0, 505.0, 440.0, 54.0), true, app.rebinding)
+        .button(&key, r(540.0, 565.0, 440.0, 54.0), true, app.rebinding)
     {
         app.rebinding = true;
     }
-    row(app, text(lang, Text::ChipSkin), 565.0);
-    let mut choices = vec![String::new()];
-    choices.extend(
-        skin_files()
-            .into_iter()
-            .map(|p| p.to_string_lossy().into_owned()),
-    );
-    let current_name = if app.settings.skin_path.is_empty() {
-        text(lang, Text::DefaultSkin).to_string()
-    } else {
-        std::path::Path::new(&app.settings.skin_path)
-            .file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or(text(lang, Text::CustomSkin))
-            .to_string()
-    };
-    if app
-        .ui
-        .button(&current_name, r(540.0, 565.0, 220.0, 54.0), true, false)
-    {
-        let i = choices
-            .iter()
-            .position(|p| p == &app.settings.skin_path)
-            .unwrap_or(0);
-        app.settings.skin_path = choices[(i + 1) % choices.len()].clone();
+    app.apply_settings(&old);
+}
+
+fn skin_display_name(path: &str) -> String {
+    let stem = std::path::Path::new(path)
+        .file_stem()
+        .and_then(|n| n.to_str())
+        .unwrap_or("Skin");
+    let name = stem
+        .rsplit_once('-')
+        .filter(|(_, suffix)| suffix.chars().all(|c| c.is_ascii_digit()))
+        .map(|(prefix, _)| prefix)
+        .unwrap_or(stem);
+    name.replace(['_', '-'], " ")
+}
+
+fn settings_skins(app: &mut App) {
+    let lang = app.settings.language;
+    let old = app.settings.clone();
+    if app.skin_previews.is_empty() {
+        app.refresh_skin_previews();
+    }
+
+    let default_selected = app.settings.skin_path.is_empty();
+    let default_rect = r(40.0, 190.0, 280.0, 220.0);
+    if app.ui.button("", default_rect, true, default_selected) {
+        app.settings.skin_path.clear();
         app.load_skin_texture();
     }
+    checkerboard(70.0, 220.0, 220.0, 120.0);
+    let (scale, offset) = crate::ui::view();
+    draw_circle(
+        offset.x + 180.0 * scale,
+        offset.y + 280.0 * scale,
+        48.0 * scale,
+        COLORS[0].2,
+    );
+    draw_circle(
+        offset.x + 180.0 * scale,
+        offset.y + 280.0 * scale,
+        38.0 * scale,
+        COLORS[0].0,
+    );
+    app.ui
+        .text(text(lang, Text::DefaultSkin), 180.0, 362.0, 26.0, INK);
+
+    let previews = app.skin_previews.clone();
+    for (i, (path, texture)) in previews.iter().enumerate() {
+        let index = i + 1;
+        let col = index % 4;
+        let row = index / 4;
+        let x = 40.0 + col as f32 * 300.0;
+        let y = 190.0 + row as f32 * 250.0;
+        let rect = r(x, y, 280.0, 220.0);
+        let selected = app.settings.skin_path == *path;
+        if app.ui.button("", rect, true, selected) {
+            app.settings.skin_path = path.clone();
+            app.load_skin_texture();
+        }
+        checkerboard(x + 30.0, y + 30.0, 220.0, 120.0);
+        if let Some(texture) = texture {
+            let (s, o) = crate::ui::view();
+            let size = 100.0 * s;
+            draw_texture_ex(
+                texture,
+                o.x + (x + 90.0) * s,
+                o.y + (y + 40.0) * s,
+                WHITE,
+                DrawTextureParams {
+                    dest_size: Some(vec2(size, size)),
+                    ..Default::default()
+                },
+            );
+        }
+        app.ui
+            .text(&skin_display_name(path), x + 140.0, y + 182.0, 24.0, INK);
+    }
+
     if app.ui.button(
         text(lang, Text::Upload),
-        r(780.0, 565.0, 200.0, 54.0),
+        r(440.0, 620.0, 400.0, 58.0),
         true,
         false,
     ) {
@@ -564,14 +677,12 @@ fn settings(app: &mut App) {
                 Ok(path) => {
                     app.settings.skin_path = path.to_string_lossy().into_owned();
                     app.load_skin_texture();
+                    app.refresh_skin_previews();
                     app.notice = text(lang, Text::SkinLoaded).into();
                 }
                 Err(error) => app.notice = error,
             }
         }
     }
-    app.ui
-        .text(text(lang, Text::SkinHint), 640.0, 615.0, 18.0, INK);
     app.apply_settings(&old);
-    back(app, Screen::Main);
 }

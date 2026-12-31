@@ -33,12 +33,20 @@ pub enum Tab {
     Offline,
 }
 
+#[derive(Clone, Copy, PartialEq)]
+pub enum SettingsTab {
+    Main,
+    Skins,
+}
+
 pub struct App {
     pub ui: Ui,
     pub logo: Texture2D,
     pub skin_texture: Option<Texture2D>,
+    pub skin_previews: Vec<(String, Option<Texture2D>)>,
     pub screen: Screen,
     pub tab: Tab,
+    pub settings_tab: SettingsTab,
     pub settings: Settings,
     pub session: Option<Session>,
     pub audio: Audio,
@@ -110,6 +118,20 @@ impl App {
             Err(_) => return,
         };
         self.skin_texture = Some(Texture2D::from_file_with_format(&bytes, None));
+    }
+
+    pub fn refresh_skin_previews(&mut self) {
+        self.skin_previews = caramelt_n_taffy::settings::skin_files()
+            .into_iter()
+            .filter_map(|path| {
+                let path_string = path.to_string_lossy().into_owned();
+                let texture = std::fs::read(&path).ok().and_then(|bytes| {
+                    let texture = Texture2D::from_file_with_format(&bytes, None);
+                    Some(texture)
+                });
+                Some((path_string, texture))
+            })
+            .collect();
     }
 
     pub fn go(&mut self, to: Screen) {
@@ -371,6 +393,7 @@ async fn main() {
         logo,
         screen: Screen::Main,
         tab: Tab::Online,
+        settings_tab: SettingsTab::Main,
         settings,
         session: None,
         audio,
@@ -380,6 +403,7 @@ async fn main() {
         max: 2,
         port,
         skin_texture: None,
+        skin_previews: Vec::new(),
         address: String::new(),
         notice: String::new(),
         rebinding: false,
