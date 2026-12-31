@@ -105,6 +105,35 @@ fn circle(p: V2, r: f32, c: Color) {
     draw_poly(q.x, q.y, 48, r * camera().0, 0.0, c);
 }
 
+pub fn draw_default_paddle_preview(
+    center: Vec2,
+    radius: f32,
+    main: Color,
+    light: Color,
+    dark: Color,
+) {
+    draw_poly(center.x, center.y, 48, radius, 0.0, dark);
+    draw_poly(
+        center.x,
+        center.y,
+        48,
+        radius - radius * 8.0 / 53.0,
+        0.0,
+        main,
+    );
+
+    for k in 0..6 {
+        let a = k as f32 * 1.047;
+        let tip = |angle: f32| {
+            vec2(
+                center.x + angle.cos() * radius * 43.0 / 53.0,
+                center.y + angle.sin() * radius * 43.0 / 53.0,
+            )
+        };
+        draw_triangle(center, tip(a), tip(a + 0.5), light);
+    }
+}
+
 pub fn arena(ui: &Ui, w: &World, fx: &Fx, seats: usize, me: usize, skin: Option<&Texture2D>) {
     for i in 0..4 {
         let s = side(i);

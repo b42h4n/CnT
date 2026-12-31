@@ -1,6 +1,6 @@
 //! Экраны меню. Каждая функция рисует экран и обрабатывает нажатия.
 use crate::i18n::{text, Text};
-use crate::render::COLORS;
+use crate::render::{draw_default_paddle_preview, COLORS};
 use crate::session::{Role, Session};
 use crate::ui::{rounded, INK, PINK};
 use crate::{App, Screen, SettingsTab, Tab};
@@ -604,60 +604,109 @@ fn settings_skins(app: &mut App) {
         app.refresh_skin_previews();
     }
 
-    let default_selected = app.settings.skin_path.is_empty();
-    let default_rect = r(40.0, 190.0, 280.0, 220.0);
-    if app.ui.button("", default_rect, true, default_selected) {
-        app.settings.skin_path.clear();
-        app.load_skin_texture();
+    const VIEW_TOP: f32 = 190.0;
+    const VIEW_BOTTOM: f32 = 610.0;
+    const CARD_STEP_Y: f32 = 250.0;
+    const CARD_HEIGHT: f32 = 220.0;
+
+    let rows = (app.skin_previews.len() + 1).div_ceil(4);
+    let content_height = (rows - 1) as f32 * CARD_STEP_Y + CARD_HEIGHT;
+    // Если всё помещается, max_scroll = 0 и листать нельзя.
+    let max_scroll = (content_height - (VIEW_BOTTOM - VIEW_TOP)).max(0.0);
+
+    let view = r(20.0, VIEW_TOP - 8.0, 1240.0, VIEW_BOTTOM - VIEW_TOP + 8.0);
+    let mouse = crate::ui::Ui::mouse();
+    let hovered = view.contains(mouse);
+    let dt = get_frame_time().min(0.05);
+
+    if max_scroll > 0.0 && hovered {
+        let (_, wheel_y) = mouse_wheel();
+        // clamp: на разных системах один щелчок даёт 1 или 120
+        app.skins_scroll_target -= wheel_y.clamp(-1.0, 1.0) * 80.0;
+        if is_key_down(KeyCode::Down) {
+            app.skins_scroll_target += 500.0 * dt;
+        }
+        if is_key_down(KeyCode::Up) {
+            app.skins_scroll_target -= 500.0 * dt;
+        }
     }
-    checkerboard(70.0, 220.0, 220.0, 120.0);
+    app.skins_scroll_target = app.skins_scroll_target.clamp(0.0, max_scroll);
+
+    // Плавно догоняем цель, скорость не зависит от FPS.
+    app.skins_scroll += (app.skins_scroll_target - app.skins_scroll) * (1.0 - (-14.0 * dt).exp());
+    if (app.skins_scroll_target - app.skins_scroll).abs() < 0.5 {
+        app.skins_scroll = app.skins_scroll_target;
+    }
+    app.skins_scroll = app.skins_scroll.clamp(0.0, max_scroll);
+
+    // Обрезаем всё, что выходит за область списка.
     let (scale, offset) = crate::ui::view();
-    draw_circle(
-        offset.x + 180.0 * scale,
-        offset.y + 280.0 * scale,
-        48.0 * scale,
-        COLORS[0].2,
-    );
-    draw_circle(
-        offset.x + 180.0 * scale,
-        offset.y + 280.0 * scale,
-        38.0 * scale,
-        COLORS[0].0,
-    );
-    app.ui
-        .text(text(lang, Text::DefaultSkin), 180.0, 362.0, 26.0, INK);
+    let vx = offset.x + view.x * scale;
+    let vy = offset.y + view.y * scale;
+    let vw = view.w * scale;
+    let vh = view.h * scale;
+    let dpi = screen_dpi_scale();
+    set_camera(&Camera2D {
+        target: vec2(vx + vw / 2.0, vy + vh / 2.0),
+        zoom: vec2(2.0 / vw, 2.0 / vh),
+        viewport: Some((
+            (vx * dpi) as i32,
+            ((screen_height() - vy - vh) * dpi) as i32,
+            (vw * dpi) as i32,
+            (vh * dpi) as i32,
+        )),
+        ..Default::default()
+    });
 
     let previews = app.skin_previews.clone();
-    for (i, (path, texture)) in previews.iter().enumerate() {
-        let index = i + 1;
-        let col = index % 4;
-        let row = index / 4;
-        let x = 40.0 + col as f32 * 300.0;
-        let y = 190.0 + row as f32 * 250.0;
-        let rect = r(x, y, 280.0, 220.0);
-        let selected = app.settings.skin_path == *path;
-        if app.ui.button("", rect, true, selected) {
-            app.settings.skin_path = path.clone();
+    for i in 0..=previews.len() {
+        let x = 40.0 + (i % 4) as f32 * 300.0;
+        let y = VIEW_TOP + (i / 4) as f32 * CARD_STEP_Y - app.skins_scroll;
+        // Пропускаем только полностью невидимые карточки.
+        if y + CARD_HEIGHT < view.y || y > VIEW_BOTTOM {
+            continue;
+        }
+        let item = i.checked_sub(1).map(|n| &previews[n]);
+        let selected = match item {
+            Some((path, _)) => app.settings.skin_path == *path,
+            None => app.settings.skin_path.is_empty(),
+        };
+        // Клик по обрезанной части карточки не считается.
+        if app.ui.button("", r(x, y, 280.0, CARD_HEIGHT), true, selected) && hovered {
+            app.settings.skin_path = item.map(|(p, _)| p.clone()).unwrap_or_default();
             app.load_skin_texture();
         }
         checkerboard(x + 30.0, y + 30.0, 220.0, 120.0);
-        if let Some(texture) = texture {
-            let (s, o) = crate::ui::view();
-            let size = 100.0 * s;
-            draw_texture_ex(
-                texture,
-                o.x + (x + 90.0) * s,
-                o.y + (y + 40.0) * s,
-                WHITE,
-                DrawTextureParams {
-                    dest_size: Some(vec2(size, size)),
-                    ..Default::default()
-                },
-            );
-        }
-        app.ui
-            .text(&skin_display_name(path), x + 140.0, y + 182.0, 24.0, INK);
+        let name = match item {
+            Some((path, texture)) => {
+                if let Some(texture) = texture {
+                    draw_texture_ex(
+                        texture,
+                        offset.x + (x + 90.0) * scale,
+                        offset.y + (y + 40.0) * scale,
+                        WHITE,
+                        DrawTextureParams {
+                            dest_size: Some(vec2(100.0 * scale, 100.0 * scale)),
+                            ..Default::default()
+                        },
+                    );
+                }
+                skin_display_name(path)
+            }
+            None => {
+                draw_default_paddle_preview(
+                    vec2(offset.x + (x + 140.0) * scale, offset.y + (y + 90.0) * scale),
+                    53.0 * scale,
+                    COLORS[0].0,
+                    COLORS[0].1,
+                    COLORS[0].2,
+                );
+                text(lang, Text::DefaultSkin).into()
+            }
+        };
+        app.ui.text(&name, x + 140.0, y + 182.0, 24.0, INK);
     }
+    set_default_camera();
 
     if app.ui.button(
         text(lang, Text::Upload),
@@ -666,10 +715,7 @@ fn settings_skins(app: &mut App) {
         false,
     ) {
         if let Some(source) = rfd::FileDialog::new()
-            .add_filter(
-                text(lang, Text::ImageFilter),
-                &["png", "jpg", "jpeg", "webp"],
-            )
+            .add_filter(text(lang, Text::ImageFilter), &["png", "jpg", "jpeg", "webp"])
             .set_title(text(lang, Text::ChooseSkin))
             .pick_file()
         {
