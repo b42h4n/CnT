@@ -75,6 +75,8 @@ pub enum Text {
     Language,
     Russian,
     English,
+    Main,
+    Skins,
 }
 
 pub fn text(language: Language, key: Text) -> &'static str {
@@ -543,6 +545,20 @@ pub fn text(language: Language, key: Text) -> &'static str {
         }
         Text::Russian => "Русский",
         Text::English => "English",
+        Text::Main => {
+            if en {
+                "Main"
+            } else {
+                "Основное"
+            }
+        }
+        Text::Skins => {
+            if en {
+                "Skins"
+            } else {
+                "Скины"
+            }
+        }
     }
 }
 
